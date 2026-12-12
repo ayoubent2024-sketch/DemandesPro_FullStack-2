@@ -1,0 +1,97 @@
+.retour {
+  display: inline-block;
+  margin-block-end: 12px;
+}
+.details {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+dt {
+  color: var(--texte-doux);
+}
+dd {
+  margin: 0;
+}
+.motif {
+  margin-block-start: 16px;
+  padding: 12px 16px;
+  border-inline-start: 4px solid var(--danger);
+  background: #fdeef0;
+  border-radius: 8px;
+}
+.motif p {
+  margin: 4px 0 0;
+}
+.rejet {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 16px;
+}
+.rejet label {
+  font-weight: 600;
+}
+textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.bouton.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.erreur {
+  color: var(--danger);
+}
+.historique {
+  margin-block-start: 24px;
+}
+.historique h2 {
+  font-size: 1.15rem;
+}
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-inline-start: 2px solid var(--bordure);
+}
+li {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0 12px 16px;
+  position: relative;
+}
+.point {
+  position: absolute;
+  inset-inline-start: -8px;
+  inset-block-start: 12px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: var(--texte-doux);
+}
+.validation .point {
+  background: #1b6b3a;
+}
+.rejet .point {
+  background: var(--danger);
+}
+.meta {
+  display: block;
+  color: var(--texte-doux);
+  font-size: 0.9rem;
+}
+.commentaire {
+  margin: 4px 0 0;
+  font-style: italic;
+}
+.vide {
+  color: var(--texte-doux);
+}

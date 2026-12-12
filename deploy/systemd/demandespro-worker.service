@@ -1,0 +1,17 @@
+# NON exécuté dans l'environnement de démonstration (pas de systemd) : le worker y a été lancé à la main.
+[Unit]
+Description=DemandesPro Celery worker
+After=network.target redis-server.service postgresql.service
+
+[Service]
+User=demandespro
+Group=www-data
+WorkingDirectory=/srv/demandespro/backend
+EnvironmentFile=/srv/demandespro/.env.prod
+ExecStart=/srv/venv/bin/celery -A config worker -l info --concurrency 2
+Restart=on-failure
+# Laisse le temps aux tâches en cours de finir avant l'arrêt
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

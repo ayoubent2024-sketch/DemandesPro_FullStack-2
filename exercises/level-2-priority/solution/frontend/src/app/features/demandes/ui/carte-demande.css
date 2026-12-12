@@ -1,0 +1,45 @@
+.carte {
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+h3 a {
+  color: inherit;
+}
+.badges {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.priorite-haute {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #fff1d6;
+  color: #8a4b00;
+}
+.meta {
+  margin: 6px 0 0;
+  color: var(--texte-doux);
+  font-size: 0.9rem;
+}
+.lien-danger {
+  margin-block-start: 8px; /* propriété logique : fonctionne aussi en RTL */
+  background: none;
+  border: none;
+  color: var(--danger);
+  cursor: pointer;
+  padding: 0;
+}

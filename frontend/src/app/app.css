@@ -1,0 +1,63 @@
+.entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  padding: 14px 28px;
+  background: var(--fonce);
+  color: #fff;
+}
+.logo {
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: #fff;
+  text-decoration: none;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  flex: 1;
+}
+nav a,
+.outils a {
+  color: #d9d9ea;
+  text-decoration: none;
+}
+nav a.actif {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.outils {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.utilisateur {
+  color: #b9b9d0;
+}
+.lien {
+  background: none;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+main {
+  max-inline-size: 980px;
+  margin-inline: auto;
+  padding: 24px 28px 48px;
+}
+.evitement {
+  position: absolute;
+  inset-inline-start: -999px;
+}
+.evitement:focus {
+  inset-inline-start: 12px;
+  inset-block-start: 12px;
+  background: #fff;
+  padding: 8px;
+  z-index: 10;
+}

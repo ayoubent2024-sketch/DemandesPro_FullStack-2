@@ -1,0 +1,79 @@
+<a class="retour" routerLink="/demandes">← Retour à la liste</a>
+
+@if (demande.isLoading() && !demande.hasValue()) {
+  <p class="etat">Chargement…</p>
+} @else if (demande.error()) {
+  <p class="etat erreur" role="alert">Demande introuvable.</p>
+} @else if (demande.hasValue()) {
+  @let d = demande.value();
+  <app-carte [titre]="d.titre">
+    <dl class="details">
+      <dt>Statut</dt><dd><app-badge-statut [statut]="d.statut" /></dd>
+      @if (d.priorite) {
+        <dt>Priorité</dt><dd>{{ d.priorite | titlecase }}</dd>
+      }
+      <dt>Demandeur</dt><dd>{{ d.demandeur }} ({{ d.email }})</dd>
+      <dt>Déposée le</dt><dd>{{ d.dateDepot | date: 'longDate' }}</dd>
+      @if (d.montant) {
+        <dt>Montant</dt><dd>{{ d.montant | currency: 'DZD' : 'code' : '1.0-0' }}</dd>
+      }
+      @if (d.description) {
+        <dt>Description</dt><dd>{{ d.description }}</dd>
+      }
+    </dl>
+
+    @if (d.statut === 'rejetee' && d.motifRejet) {
+      <div class="motif" role="note">
+        <strong>Motif du rejet</strong>
+        <p>{{ d.motifRejet }}</p>
+      </div>
+    }
+
+    @if (auth.peutValider() && d.statut === 'soumise') {
+      @if (rejetOuvert()) {
+        <form class="rejet" (submit)="confirmerRejet($event, d.id)" novalidate>
+          <label for="motif">Motif du rejet</label>
+          <textarea id="motif" rows="3" [formField]="rejet.motif" placeholder="Ex. : justificatif de domicile manquant"></textarea>
+          @if (rejet.motif().touched() && rejet.motif().invalid()) {
+            @for (e of rejet.motif().errors(); track e.kind) {
+              <small class="erreur">{{ e.message }}</small>
+            }
+          }
+          <div class="actions">
+            <button type="button" class="bouton secondaire" (click)="rejetOuvert.set(false)">Annuler</button>
+            <button type="submit" class="bouton danger" [disabled]="enCours()">Confirmer le rejet</button>
+          </div>
+        </form>
+      } @else {
+        <div actions>
+          <button type="button" class="bouton secondaire" [disabled]="enCours()" (click)="rejetOuvert.set(true)">Rejeter…</button>
+          <button type="button" class="bouton" [disabled]="enCours()" (click)="valider(d.id)">Valider</button>
+        </div>
+      }
+    }
+
+    @if (erreur(); as message) {
+      <p class="erreur" role="alert">{{ message }}</p>
+    }
+  </app-carte>
+
+  <section class="historique" aria-labelledby="titre-historique">
+    <h2 id="titre-historique">Historique</h2>
+    <ol>
+      @for (e of historique.value(); track $index) {
+        <li [class]="e.action">
+          <span class="point" aria-hidden="true"></span>
+          <div>
+            <strong>{{ libelles[e.action] }}</strong>
+            <span class="meta">par {{ e.auteur ?? 'compte supprimé' }} · {{ e.date | date: 'dd/MM/yyyy HH:mm' }}</span>
+            @if (e.commentaire) {
+              <p class="commentaire">« {{ e.commentaire }} »</p>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li class="vide">Aucun événement enregistré.</li>
+      }
+    </ol>
+  </section>
+}

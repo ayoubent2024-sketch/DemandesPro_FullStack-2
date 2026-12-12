@@ -1,0 +1,14 @@
+# NON exécuté dans l'environnement de démonstration. Un seul beat par plateforme, jamais deux.
+[Unit]
+Description=DemandesPro Celery beat (tâches planifiées)
+After=network.target redis-server.service
+
+[Service]
+User=demandespro
+WorkingDirectory=/srv/demandespro/backend
+EnvironmentFile=/srv/demandespro/.env.prod
+ExecStart=/srv/venv/bin/celery -A config beat -l info -s /var/lib/demandespro/celerybeat-schedule
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

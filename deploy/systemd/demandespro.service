@@ -1,0 +1,15 @@
+# NON exécuté dans l'environnement de démonstration (pas de systemd) : gunicorn y a été lancé à la main.
+[Unit]
+Description=DemandesPro API (gunicorn)
+After=network.target postgresql.service
+
+[Service]
+User=demandespro
+Group=www-data
+WorkingDirectory=/srv/demandespro/backend
+EnvironmentFile=/srv/demandespro/.env.prod
+ExecStart=/srv/venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --access-logfile - --error-logfile -
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

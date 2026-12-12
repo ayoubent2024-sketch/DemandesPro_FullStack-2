@@ -1,0 +1,73 @@
+<h1>Nouvelle demande</h1>
+<p class="aide">Version <strong>Signal Forms</strong>. Comparez avec la <a routerLink="/demandes/nouvelle-reactive">version Reactive Forms</a>.</p>
+
+<form (submit)="deposer($event)" novalidate>
+  <label>
+    Titre
+    <input type="text" [formField]="depot.titre" />
+  </label>
+  @if (depot.titre().touched() && depot.titre().invalid()) {
+    @for (e of depot.titre().errors(); track e.kind) {
+      <small class="erreur">{{ e.message }}</small>
+    }
+  }
+
+  <label>
+    Demandeur
+    <input type="text" [formField]="depot.demandeur" />
+  </label>
+  @if (depot.demandeur().touched() && depot.demandeur().invalid()) {
+    @for (e of depot.demandeur().errors(); track e.kind) {
+      <small class="erreur">{{ e.message }}</small>
+    }
+  }
+
+  <label>
+    Courriel
+    <input type="email" [formField]="depot.email" />
+  </label>
+  @if (depot.email().touched() && depot.email().invalid()) {
+    @for (e of depot.email().errors(); track e.kind) {
+      <small class="erreur">{{ e.message }}</small>
+    }
+  }
+
+  <label>
+    Montant (DZD)
+    <input type="number" [formField]="depot.montant" />
+  </label>
+  @if (depot.montant().touched() && depot.montant().invalid()) {
+    @for (e of depot.montant().errors(); track e.kind) {
+      <small class="erreur">{{ e.message }}</small>
+    }
+  }
+
+  <label>
+    Priorité
+    <select [formField]="depot.priorite">
+      @for (p of priorites; track p) {
+        <option [value]="p">{{ p | titlecase }}</option>
+      }
+    </select>
+  </label>
+
+  <label>
+    Description
+    <textarea rows="4" [formField]="depot.description"></textarea>
+  </label>
+  <small class="aide">{{ modele().description.length }} / 500</small>
+
+  @if (erreurServeur(); as message) {
+    <p class="erreur" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    <a class="bouton secondaire" routerLink="/demandes">Annuler</a>
+    <button type="submit" class="bouton" [disabled]="depot().submitting()">Déposer</button>
+  </div>
+</form>
+
+<details>
+  <summary>Modèle en direct (signal)</summary>
+  <pre>{{ modele() | json }}</pre>
+</details>

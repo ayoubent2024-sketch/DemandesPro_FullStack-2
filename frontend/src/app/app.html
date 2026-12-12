@@ -1,0 +1,31 @@
+<a class="evitement" href="#contenu">Aller au contenu</a>
+
+<header class="entete">
+  <a class="logo" routerLink="/">{{ i18n.t('appli') }}</a>
+
+  <nav aria-label="Navigation principale">
+    <a routerLink="/atelier-niveau-1" routerLinkActive="actif">{{ i18n.t('atelier') }}</a>
+    @if (auth.connecte()) {
+      <a routerLink="/demandes" routerLinkActive="actif" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.t('demandes') }}</a>
+      <a routerLink="/demandes/nouvelle" routerLinkActive="actif">{{ i18n.t('nouvelle') }}</a>
+      <a routerLink="/demandes/recherche" routerLinkActive="actif">{{ i18n.t('recherche') }}</a>
+      @if (auth.peutValider()) {
+        <a routerLink="/tableau-de-bord" routerLinkActive="actif">{{ i18n.t('tableau') }}</a>
+      }
+    }
+  </nav>
+
+  <div class="outils">
+    <button type="button" class="lien" (click)="i18n.basculer()">{{ i18n.t('langue') }}</button>
+    @if (auth.utilisateur(); as u) {
+      <span class="utilisateur">{{ u.nom }} ({{ u.role }})</span>
+      <button type="button" class="lien" (click)="deconnecter()">{{ i18n.t('deconnexion') }}</button>
+    } @else {
+      <a routerLink="/connexion">{{ i18n.t('connexion') }}</a>
+    }
+  </div>
+</header>
+
+<main id="contenu">
+  <router-outlet />
+</main>

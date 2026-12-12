@@ -1,0 +1,28 @@
+<article class="carte">
+  <header>
+    <h3>
+      @if (lien()) {
+        <a [routerLink]="['/demandes', demande().id]">{{ demande().titre }}</a>
+      } @else {
+        {{ demande().titre }}
+      }
+    </h3>
+    <span class="badges">
+      @if (demande().priorite === 'haute') {
+        <span class="priorite-haute">Priorité haute</span>
+      }
+      <app-badge-statut [statut]="demande().statut" />
+    </span>
+  </header>
+
+  <p class="meta">
+    {{ demande().demandeur }} · déposée le {{ demande().dateDepot | date: 'dd/MM/yyyy' }}
+    @if (demande().montant) {
+      · {{ demande().montant | currency: 'DZD' : 'code' : '1.0-0' : 'fr' }}
+    }
+  </p>
+
+  @if (supprimable()) {
+    <button type="button" class="lien-danger" (click)="supprimer.emit(demande().id)">Supprimer</button>
+  }
+</article>

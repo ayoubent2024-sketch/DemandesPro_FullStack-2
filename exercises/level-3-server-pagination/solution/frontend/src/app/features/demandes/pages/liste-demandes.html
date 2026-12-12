@@ -1,0 +1,44 @@
+<div class="entete-page">
+  <h1>Demandes</h1>
+  <a class="bouton" routerLink="/demandes/nouvelle">Nouvelle demande</a>
+</div>
+
+<app-filtre-statut [(valeur)]="filtre" />
+
+@if (demandes.isLoading()) {
+  <p class="etat" aria-live="polite">Chargement…</p>
+} @else if (demandes.error()) {
+  <div class="etat erreur" role="alert">
+    Impossible de charger les demandes. L'API est-elle lancée (<code>npm run api</code>) ?
+    <button type="button" (click)="demandes.reload()">Réessayer</button>
+  </div>
+} @else {
+  <p class="compteur">{{ total() }} demande(s)</p>
+
+  <div class="liste">
+    @for (d of pageCourante(); track d.id) {
+      <app-carte-demande [demande]="d" [lien]="true" />
+    } @empty {
+      <p class="etat">Aucune demande pour ce filtre.</p>
+    }
+  </div>
+
+  @if (nbPages() > 1) {
+    <nav class="pagination" aria-label="Pagination">
+      <button type="button" (click)="precedente()" [disabled]="page() === 1">Précédente</button>
+      <span>Page {{ page() }} / {{ nbPages() }}</span>
+      <button type="button" (click)="suivante()" [disabled]="page() === nbPages()">Suivante</button>
+    </nav>
+  }
+
+  <!-- Module 3.2 : chargé seulement quand le bloc entre dans l'écran -->
+  @defer (on viewport; prefetch on idle) {
+    @if (stats.hasValue()) {
+      <app-tableau-statistiques [compte]="stats.value()" />
+    }
+  } @placeholder {
+    <div class="squelette" aria-hidden="true"></div>
+  } @loading (minimum 300ms) {
+    <p class="etat">Chargement des statistiques…</p>
+  }
+}

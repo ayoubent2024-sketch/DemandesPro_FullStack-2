@@ -1,0 +1,79 @@
+# Module 3.6 — Toute la plateforme en une commande :  docker compose up --build
+# Puis, la première fois :  docker compose exec backend python manage.py seed_demo --force
+#
+#   http://localhost:8080          application Angular (nginx, qui relaie /api vers Django)
+#   http://localhost:8080/api/docs documentation OpenAPI de l'API
+#   http://localhost:8000/admin    administration Django
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: demandespro
+      POSTGRES_USER: demandespro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demandespro"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment: &backend-env
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Définissez DJANGO_SECRET_KEY dans le fichier .env}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8080
+      DATABASE_URL: postgres://demandespro:${POSTGRES_PASSWORD:-change-me}@db:5432/demandespro
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      DJANGO_EMAIL_BACKEND: ${DJANGO_EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      EMAIL_HOST: ${EMAIL_HOST:-localhost}
+      EMAIL_PORT: ${EMAIL_PORT:-25}
+    volumes:
+      - media:/app/media
+    depends_on: &backend-deps
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  # Même image que le backend, autre commande : exécute les tâches (e-mails, exports).
+  worker:
+    build: ./backend
+    command: celery -A config worker -l info --concurrency 2
+    environment: *backend-env
+    volumes:
+      - media:/app/media
+    depends_on: *backend-deps
+
+  # Un seul beat, jamais deux : il déclenche les tâches planifiées (relance du matin, purge de nuit).
+  beat:
+    build: ./backend
+    command: celery -A config beat -l info -s /tmp/celerybeat-schedule
+    environment: *backend-env
+    depends_on: *backend-deps
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
+  media:

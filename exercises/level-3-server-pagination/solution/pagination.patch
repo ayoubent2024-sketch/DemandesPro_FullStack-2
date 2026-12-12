@@ -1,0 +1,325 @@
+diff --git a/backend/demandes/pagination.py b/backend/demandes/pagination.py
+new file mode 100644
+index 0000000..7f2c854
+--- /dev/null
++++ b/backend/demandes/pagination.py
+@@ -0,0 +1,19 @@
++from rest_framework.pagination import PageNumberPagination
++
++
++class PaginationOptionnelle(PageNumberPagination):
++    """
++    Pagination à la demande : active seulement si la requête contient ?page=.
++
++    Sans ?page, l'API renvoie toujours un tableau simple : la recherche et le tableau de bord
++    du frontend, qui attendent un tableau, continuent de fonctionner. On ne casse pas ses clients.
++    """
++
++    page_size = 5
++    page_size_query_param = "page_size"
++    max_page_size = 50
++
++    def paginate_queryset(self, queryset, request, view=None):
++        if self.page_query_param not in request.query_params:
++            return None
++        return super().paginate_queryset(queryset, request, view)
+diff --git a/backend/demandes/tests/test_pagination.py b/backend/demandes/tests/test_pagination.py
+new file mode 100644
+index 0000000..347f666
+--- /dev/null
++++ b/backend/demandes/tests/test_pagination.py
+@@ -0,0 +1,48 @@
++"""Exercice niveau 3 : pagination serveur à la demande et statistiques agrégées."""
++from demandes.models import Demande
++from demandes.tests.test_api import BaseAPITest
++
++
++class PaginationTests(BaseAPITest):
++    @classmethod
++    def setUpTestData(cls):
++        super().setUpTestData()
++        for i in range(10):
++            Demande.objects.create(titre=f"Demande numéro {i}", demandeur="X", email="x@example.dz", statut="soumise", cree_par=cls.agent)
++
++    def test_sans_page_un_tableau_simple(self):
++        # Compatibilité : la recherche et le tableau de bord attendent toujours un tableau.
++        r = self.client_pour(self.agent).get("/api/demandes")
++        self.assertIsInstance(r.data, list)
++        self.assertEqual(len(r.data), 12)
++
++    def test_avec_page_une_enveloppe(self):
++        r = self.client_pour(self.agent).get("/api/demandes", {"page": 1})
++        self.assertEqual(set(r.data), {"count", "next", "previous", "results"})
++        self.assertEqual(r.data["count"], 12)
++        self.assertEqual(len(r.data["results"]), 5)
++
++    def test_derniere_page(self):
++        r = self.client_pour(self.agent).get("/api/demandes", {"page": 3})
++        self.assertEqual(len(r.data["results"]), 2)
++        self.assertIsNone(r.data["next"])
++
++    def test_page_size_plafonne(self):
++        r = self.client_pour(self.agent).get("/api/demandes", {"page": 1, "page_size": 1000})
++        self.assertEqual(len(r.data["results"]), 12)  # max_page_size = 50 : tout tient sur une page
++
++    def test_filtre_et_pagination_ensemble(self):
++        r = self.client_pour(self.agent).get("/api/demandes", {"page": 1, "statut": "validee"})
++        self.assertEqual(r.data["count"], 1)
++
++    def test_page_hors_limites(self):
++        r = self.client_pour(self.agent).get("/api/demandes", {"page": 99})
++        self.assertEqual(r.status_code, 404)
++
++    def test_stats_par_statut(self):
++        r = self.client_pour(self.agent).get("/api/demandes/stats")
++        self.assertEqual(r.data, {"brouillon": 0, "soumise": 11, "validee": 1, "rejetee": 0})
++
++    def test_stats_exige_une_connexion(self):
++        from rest_framework.test import APIClient
++        self.assertEqual(APIClient().get("/api/demandes/stats").status_code, 401)
+diff --git a/backend/demandes/views.py b/backend/demandes/views.py
+index 35b160c..0793408 100644
+--- a/backend/demandes/views.py
++++ b/backend/demandes/views.py
+@@ -14,7 +14,8 @@ from rest_framework.permissions import IsAuthenticated
+ from rest_framework.response import Response
+ from rest_framework_simplejwt.views import TokenObtainPairView
+ 
+-from .models import Demande
++from .models import Demande, Statut
++from .pagination import PaginationOptionnelle
+ from .permissions import PeutModifierDemande
+ from .roles import peut_valider, role_de
+ from .serializers import DemandeSerializer, EvenementSerializer, MoiSerializer
+@@ -31,6 +32,7 @@ class DemandeViewSet(viewsets.ModelViewSet):
+     /api/demandes/<id>       GET, PATCH, PUT, DELETE
+ 
+     Filtres : ?statut=soumise · recherche : ?search=bourse · tri : ?ordering=-montant
++    Pagination à la demande : ?page=2&page_size=5 · statistiques : /api/demandes/stats
+     """
+ 
+     queryset = Demande.objects.all()
+@@ -40,6 +42,15 @@ class DemandeViewSet(viewsets.ModelViewSet):
+     filterset_fields = ["statut"]
+     search_fields = ["titre", "demandeur"]
+     ordering_fields = ["date_depot", "montant", "titre"]
++    pagination_class = PaginationOptionnelle
++
++    @action(detail=False, methods=["get"])
++    def stats(self, request):
++        """GET /api/demandes/stats : nombre de demandes par statut, calculé par la base de données."""
++        compte = {statut: 0 for statut in Statut.values}
++        for ligne in Demande.objects.values("statut").annotate(n=Count("id")):
++            compte[ligne["statut"]] = ligne["n"]
++        return Response(compte)
+ 
+     @extend_schema(responses=EvenementSerializer(many=True))
+     @action(detail=True, methods=["get"])
+diff --git a/frontend/src/app/core/models/demande.ts b/frontend/src/app/core/models/demande.ts
+index 9d1529b..4c7afa7 100644
+--- a/frontend/src/app/core/models/demande.ts
++++ b/frontend/src/app/core/models/demande.ts
+@@ -29,6 +29,14 @@ export interface Evenement {
+ /** Données envoyées pour créer une demande : l'id et la date sont fixés par le serveur. */
+ export type NouvelleDemande = Omit<Demande, 'id' | 'dateDepot'>;
+ 
++/** Réponse paginée de Django REST Framework (PageNumberPagination). */
++export interface Page<T> {
++  count: number;
++  next: string | null;
++  previous: string | null;
++  results: T[];
++}
++
+ /** Fonction générique : fonctionne avec n'importe quel type T. */
+ export function filtrer<T>(liste: readonly T[], predicat: (x: T) => boolean): T[] {
+   return liste.filter(predicat);
+diff --git a/frontend/src/app/features/demandes/pages/liste-demandes.html b/frontend/src/app/features/demandes/pages/liste-demandes.html
+index 5810b3a..4375dc9 100644
+--- a/frontend/src/app/features/demandes/pages/liste-demandes.html
++++ b/frontend/src/app/features/demandes/pages/liste-demandes.html
+@@ -33,7 +33,9 @@
+ 
+   <!-- Module 3.2 : chargé seulement quand le bloc entre dans l'écran -->
+   @defer (on viewport; prefetch on idle) {
+-    <app-tableau-statistiques [demandes]="demandes.value()" />
++    @if (stats.hasValue()) {
++      <app-tableau-statistiques [compte]="stats.value()" />
++    }
+   } @placeholder {
+     <div class="squelette" aria-hidden="true"></div>
+   } @loading (minimum 300ms) {
+diff --git a/frontend/src/app/features/demandes/pages/liste-demandes.spec.ts b/frontend/src/app/features/demandes/pages/liste-demandes.spec.ts
+new file mode 100644
+index 0000000..8c04c3b
+--- /dev/null
++++ b/frontend/src/app/features/demandes/pages/liste-demandes.spec.ts
+@@ -0,0 +1,67 @@
++// Exercice niveau 3 — la liste demande une page au serveur, et revient à la page 1 quand le filtre change.
++import { TestBed } from '@angular/core/testing';
++import { provideHttpClient } from '@angular/common/http';
++import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
++import { provideRouter } from '@angular/router';
++import { ListeDemandes } from './liste-demandes';
++
++describe('ListeDemandes : pagination serveur', () => {
++  let http: HttpTestingController;
++
++  const page = (count: number, n: number) => ({
++    count,
++    next: null,
++    previous: null,
++    results: Array.from({ length: n }, (_, i) => ({ id: String(i), titre: `D${i}`, demandeur: 'X', email: 'x@example.dz', statut: 'soumise', dateDepot: '2026-12-01' })),
++  });
++  const liste = (): TestRequest => http.expectOne((r) => r.url === '/api/demandes');
++
++  beforeEach(() => {
++    localStorage.clear();
++    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
++    http = TestBed.inject(HttpTestingController);
++  });
++
++  // whenStable() attend la fin des requêtes HTTP : on avance donc avec TestBed.tick(),
++  // on répond aux requêtes, et seulement ensuite on attend la stabilité.
++  function creer() {
++    const fixture = TestBed.createComponent(ListeDemandes);
++    TestBed.tick();
++    http.match('/api/demandes/stats').forEach((r) => r.flush({ brouillon: 0, soumise: 12, validee: 0, rejetee: 0 }));
++    return fixture;
++  }
++
++  it('demande la page 1 avec la taille de page', async () => {
++    const fixture = creer();
++    const req = liste();
++    expect(req.request.params.get('page')).toBe('1');
++    expect(req.request.params.get('page_size')).toBe('5');
++    expect(req.request.params.has('statut')).toBe(false);
++    req.flush(page(12, 5));
++    await fixture.whenStable();
++    expect(fixture.componentInstance.total()).toBe(12);
++    expect(fixture.componentInstance.nbPages()).toBe(3);
++    expect(fixture.componentInstance.pageCourante().length).toBe(5);
++  });
++
++  it('charge la page suivante, puis revient à la page 1 quand le filtre change', async () => {
++    const fixture = creer();
++    const composant = fixture.componentInstance;
++    liste().flush(page(12, 5));
++    await fixture.whenStable();
++
++    composant.suivante();
++    TestBed.tick();
++    const req2 = liste();
++    expect(req2.request.params.get('page')).toBe('2');
++    req2.flush(page(12, 5));
++    await fixture.whenStable();
++
++    composant.filtre.set('validee');
++    TestBed.tick();
++    const req = liste();
++    expect(req.request.params.get('page')).toBe('1');
++    expect(req.request.params.get('statut')).toBe('validee');
++    req.flush(page(1, 1));
++  });
++});
+diff --git a/frontend/src/app/features/demandes/pages/liste-demandes.ts b/frontend/src/app/features/demandes/pages/liste-demandes.ts
+index d95da19..f4438c8 100644
+--- a/frontend/src/app/features/demandes/pages/liste-demandes.ts
++++ b/frontend/src/app/features/demandes/pages/liste-demandes.ts
+@@ -1,5 +1,6 @@
+ // Modules 2.2, 3.1 et 3.2 — Liste des demandes :
+-//  - httpResource : lecture réactive qui se relance quand le filtre change ;
++//  - httpResource : lecture réactive qui se relance quand le filtre ou la page change ;
++//  - pagination serveur : on ne charge qu'une page (?page=&page_size=) ;
+ //  - linkedSignal : la page revient à 1 quand le filtre change ;
+ //  - effect : sauvegarde du filtre dans localStorage (effet de bord légitime) ;
+ //  - @defer : le tableau de statistiques n'est chargé qu'à l'affichage.
+@@ -7,7 +8,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSig
+ import { httpResource } from '@angular/common/http';
+ import { RouterLink } from '@angular/router';
+ import { API_URL } from '../../../core/api';
+-import { Demande } from '../../../core/models/demande';
++import { Demande, Page, Statut } from '../../../core/models/demande';
+ import { FiltreStatut, FiltreValeur } from '../../../shared/ui/filtre-statut';
+ import { CarteDemande } from '../ui/carte-demande';
+ import { TableauStatistiques } from '../ui/tableau-statistiques';
+@@ -27,25 +28,25 @@ export class ListeDemandes {
+ 
+   filtre = signal<FiltreValeur>(lireFiltre());
+ 
+-  demandes = httpResource<Demande[]>(
+-    () => {
+-      const f = this.filtre();
+-      const params: Record<string, string> = f === 'toutes' ? {} : { statut: f };
+-      return { url: `${this.api}/demandes`, params };
+-    },
+-    { defaultValue: [] },
+-  );
++  // Déclarée avant la ressource qui la lit : la page revient à 1 quand le filtre change.
++  page = linkedSignal({ source: this.filtre, computation: () => 1 });
++
++  demandes = httpResource<Page<Demande>>(() => {
++    const f = this.filtre();
++    const params: Record<string, string | number> = { page: this.page(), page_size: this.parPage };
++    if (f !== 'toutes') params['statut'] = f;
++    return { url: `${this.api}/demandes`, params };
++  });
+ 
+   /** Lire value() d'une ressource en erreur lève une exception : on passe par hasValue(). */
+-  private readonly liste = computed(() => (this.demandes.hasValue() ? this.demandes.value() : []));
++  private readonly resultat = computed(() => (this.demandes.hasValue() ? this.demandes.value() : undefined));
+ 
+-  page = linkedSignal({ source: this.filtre, computation: () => 1 });
+-  nbPages = computed(() => Math.max(1, Math.ceil(this.liste().length / this.parPage)));
+-  pageCourante = computed(() => {
+-    const debut = (this.page() - 1) * this.parPage;
+-    return this.liste().slice(debut, debut + this.parPage);
+-  });
+-  total = computed(() => this.liste().length);
++  pageCourante = computed(() => this.resultat()?.results ?? []);
++  total = computed(() => this.resultat()?.count ?? 0);
++  nbPages = computed(() => Math.max(1, Math.ceil(this.total() / this.parPage)));
++
++  /** Répartition calculée par la base de données, pas en téléchargeant toutes les demandes. */
++  stats = httpResource<Record<Statut, number>>(() => `${this.api}/demandes/stats`);
+ 
+   constructor() {
+     effect(() => {
+diff --git a/frontend/src/app/features/demandes/pages/tableau-de-bord.ts b/frontend/src/app/features/demandes/pages/tableau-de-bord.ts
+index 847fe42..61bfd85 100644
+--- a/frontend/src/app/features/demandes/pages/tableau-de-bord.ts
++++ b/frontend/src/app/features/demandes/pages/tableau-de-bord.ts
+@@ -44,7 +44,7 @@ import { TableauStatistiques } from '../ui/tableau-statistiques';
+       </table>
+ 
+       @defer (on viewport) {
+-        <app-tableau-statistiques [demandes]="store.demandes()" />
++        <app-tableau-statistiques [compte]="store.parStatut()" />
+       } @placeholder {
+         <div class="squelette"></div>
+       }
+diff --git a/frontend/src/app/features/demandes/ui/tableau-statistiques.ts b/frontend/src/app/features/demandes/ui/tableau-statistiques.ts
+index d8d335e..0573476 100644
+--- a/frontend/src/app/features/demandes/ui/tableau-statistiques.ts
++++ b/frontend/src/app/features/demandes/ui/tableau-statistiques.ts
+@@ -1,7 +1,8 @@
+ // Module 3.2 — Composant chargé en différé par @defer (voir liste-demandes.html).
++// Il reçoit les comptes déjà calculés : par l'API (liste) ou par le SignalStore (tableau de bord).
+ // Un histogramme en CSS pur : aucune bibliothèque de graphiques à télécharger.
+ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+-import { Demande, STATUTS, compterParStatut } from '../../../core/models/demande';
++import { STATUTS, Statut } from '../../../core/models/demande';
+ import { LibelleStatutPipe } from '../../../shared/pipes/libelle-statut.pipe';
+ 
+ @Component({
+@@ -29,9 +30,8 @@ import { LibelleStatutPipe } from '../../../shared/pipes/libelle-statut.pipe';
+   `,
+ })
+ export class TableauStatistiques {
+-  demandes = input.required<Demande[]>();
++  compte = input.required<Record<Statut, number>>();
+   protected readonly statuts = STATUTS;
+-  protected readonly compte = computed(() => compterParStatut(this.demandes()));
+   private readonly max = computed(() => Math.max(1, ...Object.values(this.compte())));
+ 
+   protected pourcentage(s: (typeof STATUTS)[number]): number {

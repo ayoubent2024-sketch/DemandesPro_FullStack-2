@@ -1,0 +1,75 @@
+/* Styles globaux. Propriétés CSS logiques (inline/block) partout : la mise en page
+   s'inverse correctement en arabe (dir="rtl") sans CSS supplémentaire. */
+:root {
+  --accent: #c3002f;
+  --fonce: #1b1b2f;
+  --surface: #ffffff;
+  --surface-2: #ececf3;
+  --fond: #f6f6fa;
+  --bordure: #dcdce6;
+  --texte: #1b1b2f;
+  --texte-doux: #5b5b73;
+  --danger: #b00020;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, 'Segoe UI', Roboto, 'Noto Sans Arabic', sans-serif;
+  background: var(--fond);
+  color: var(--texte);
+  line-height: 1.5;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin-block: 0 12px;
+}
+
+a {
+  color: var(--accent);
+}
+
+.bouton {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.bouton.secondaire {
+  background: transparent;
+  color: var(--accent);
+}
+.bouton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.entete-page {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 12px;
+}
+
+.etat {
+  color: var(--texte-doux);
+}
+.etat.erreur {
+  color: var(--danger);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,39 @@
+form {
+  display: grid;
+  gap: 6px;
+  max-inline-size: 560px;
+}
+label {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 10px;
+  font-weight: 600;
+}
+input,
+textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+  background: var(--surface);
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.erreur {
+  color: var(--danger);
+}
+.aide {
+  color: var(--texte-doux);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-block-start: 16px;
+}
+details {
+  margin-block-start: 24px;
+}
